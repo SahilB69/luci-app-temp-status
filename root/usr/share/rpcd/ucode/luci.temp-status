@@ -22,7 +22,7 @@ function normalizeTitle(title) {
 		return 'Wi-Fi';
 	}
 	if(title == 'cpu_thermal' || title == 'cpu-thermal') {
-		return 'CPU';
+		return 'Cpu';
 	}
 	return title;
 }
