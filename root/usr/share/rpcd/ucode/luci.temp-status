@@ -11,6 +11,22 @@ function readFile(path) {
 	return r && trim(r);
 }
 
+function normalizeTitle(title) {
+	if(!title) {
+		return title;
+	}
+	if(match(title, /phy0$/)) {
+		return false;
+	}
+	if(match(title, /phy1$/)) {
+		return 'wifi temp';
+	}
+	if(title == 'cpu_thermal' || title == 'cpu-thermal') {
+		return 'cpu temp';
+	}
+	return title;
+}
+
 function findTPoints(thermalDirPath) {
 	let tPoints = {};
 	if(stat(thermalDirPath)?.type == 'directory') {
@@ -47,7 +63,10 @@ function getHwmonData(tDevPath, tempData) {
 				if(stat(hwmonDirPath)?.type == 'directory') {
 					let m       = match(item, /[0-9]+/);
 					let dNumber = m && m[0];
-					let title   = readFile(hwmonDirPath + '/name');
+					let title   = normalizeTitle(readFile(hwmonDirPath + '/name'));
+					if(title === false) {
+						continue;
+					}
 					let sources = [];
 					for(let source in lsdir(hwmonDirPath)) {
 						if(match(source, /^temp[0-9]+_input$/)) {
@@ -125,11 +144,14 @@ function getThermalData(tDevPath, tempData) {
 				}
 				let m            = match(item, /[0-9]+/);
 				let number       = m && m[0];
+				let title        = normalizeTitle(readFile(thermalDirPath + '/type'));
+				if(title === false) {
+					continue;
+				}
 				let tempFilePath = thermalDirPath + '/temp';
 				let temp         = readFile(tempFilePath);
 				if(number && temp) {
 					tempData[tempFilePath] = int(temp);
-					let title   = readFile(thermalDirPath + '/type');
 					let tPoints = findTPoints(thermalDirPath);
 					let sDict = {
 						number: 0,
