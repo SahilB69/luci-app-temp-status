@@ -218,7 +218,7 @@ return baseclass.extend({
 
 						let temp = this.tempData[j.path];
 						let name = (j.label !== undefined) ? sensor + " / " + j.label :
-							(j.item !== undefined) ? sensor + " / " + j.item.replace(/_input$/, "") : sensor
+							(i.sources.length > 1 && j.item !== undefined) ? sensor + " / " + j.item.replace(/_input$/, "") : sensor
 
 						if(temp !== undefined && temp !== null) {
 							temp = this.formatTemp(temp);
@@ -325,7 +325,7 @@ return baseclass.extend({
 
 					let temp = this.tempData[j.path];
 					let name = (j.label !== undefined) ? sensor + " / " + j.label :
-						(j.item !== undefined) ? sensor + " / " + j.item.replace(/_input$/, "") : sensor
+						(i.sources.length > 1 && j.item !== undefined) ? sensor + " / " + j.item.replace(/_input$/, "") : sensor
 
 					if(temp !== undefined && temp !== null) {
 						temp = this.formatTemp(temp);
