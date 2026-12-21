@@ -19,7 +19,7 @@ function normalizeTitle(title) {
 		return false;
 	}
 	if(match(title, /phy1$/)) {
-		return 'wifi';
+		return 'wi-fi';
 	}
 	if(title == 'cpu_thermal' || title == 'cpu-thermal') {
 		return 'cpu';

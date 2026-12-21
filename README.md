@@ -9,9 +9,8 @@ Temperature sensors data for the LuCI status page (OpenWrt >= 22.03), customized
 - **English-only:** Removed non-English `po/` translation files.
 - **Cleaner sensor detection & naming:**
   - Skips `phy0` (`*phy0`) sensors.
-  - Renames `phy1` (`*phy1`) to `wifi`.
+  - Renames `phy1` (`*phy1`) to `wi-fi`.
   - Renames `cpu_thermal` / `cpu-thermal` to `cpu`.
-  - Omits the `/ temp1` suffix when a sensor has a single `temp*_input` source.
 
 ## Installation
 
