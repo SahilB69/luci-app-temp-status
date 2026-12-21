@@ -1,38 +1,25 @@
 # luci-app-temp-status
-Temperature sensors data for the LuCI status page (OpenWrt webUI).
 
-OpenWrt >= 22.03.
+Temperature sensors data for the LuCI status page (OpenWrt >= 22.03), customized from [gSpotx2f/luci-app-temp-status](https://github.com/gSpotx2f/luci-app-temp-status).
 
-**Dependences:** ucode, ucode-mod-fs.
+**Dependencies:** `ucode`, `ucode-mod-fs`
 
-## Installation notes
+## Changes from upstream
 
-**OpenWrt >= 25.12:**
+- **English-only:** Removed non-English `po/` translation files.
+- **Cleaner sensor detection & naming:**
+  - Skips `phy0` (`*phy0`) sensors.
+  - Renames `phy1` (`*phy1`) to `wifi`.
+  - Renames `cpu_thermal` / `cpu-thermal` to `cpu`.
+  - Omits the `/ temp1` suffix when a sensor has a single `temp*_input` source.
 
-    wget --no-check-certificate -O /tmp/luci-app-temp-status-0.8.1-r1.apk https://github.com/gSpotx2f/packages-openwrt/raw/master/25.12/luci-app-temp-status-0.8.1-r1.apk
-    apk --allow-untrusted add /tmp/luci-app-temp-status-0.8.1-r1.apk
-    rm /tmp/luci-app-temp-status-0.8.1-r1.apk
-    service rpcd restart
+## Manual installation
 
-i18n-ru:
+Copy `root/*` and `htdocs/*` to the router (`/` and `/www/` respectively), then clear LuCI's cache and restart `rpcd`:
 
-    wget --no-check-certificate -O /tmp/luci-i18n-temp-status-ru-0.8.1-r1.apk https://github.com/gSpotx2f/packages-openwrt/raw/master/25.12/luci-i18n-temp-status-ru-0.8.1-r1.apk
-    apk --allow-untrusted add /tmp/luci-i18n-temp-status-ru-0.8.1-r1.apk
-    rm /tmp/luci-i18n-temp-status-ru-0.8.1-r1.apk
-
-**OpenWrt <= 24.10:**
-
-    wget --no-check-certificate -O /tmp/luci-app-temp-status_0.8.1-r1_all.ipk https://github.com/gSpotx2f/packages-openwrt/raw/master/24.10/luci-app-temp-status_0.8.1-r1_all.ipk
-    opkg install /tmp/luci-app-temp-status_0.8.1-r1_all.ipk
-    rm /tmp/luci-app-temp-status_0.8.1-r1_all.ipk
-    service rpcd restart
-
-i18n-ru:
-
-    wget --no-check-certificate -O /tmp/luci-i18n-temp-status-ru_0.8.1-r1_all.ipk https://github.com/gSpotx2f/packages-openwrt/raw/master/24.10/luci-i18n-temp-status-ru_0.8.1-r1_all.ipk
-    opkg install /tmp/luci-i18n-temp-status-ru_0.8.1-r1_all.ipk
-    rm /tmp/luci-i18n-temp-status-ru_0.8.1-r1_all.ipk
-
-## Screenshots:
-
-![](https://github.com/gSpotx2f/luci-app-temp-status/blob/master/screenshots/01.jpg)
+```sh
+cp -a root/. /
+cp -a htdocs/. /www/
+rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
+/etc/init.d/rpcd restart
+```
