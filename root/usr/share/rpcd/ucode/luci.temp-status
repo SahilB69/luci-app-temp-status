@@ -18,9 +18,6 @@ function normalizeTitle(title) {
 	if (match(title, /phy0$/)) {
 		return false;
 	}
-	if (title == 'cpu_thermal' || title == 'cpu-thermal') {
-		return 'cpu';
-	}
 	return title;
 }
 
