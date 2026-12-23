@@ -1,27 +1,24 @@
-
 'use strict';
 
-import { chdir, lsdir, readfile, readlink, realpath, stat } from 'fs';
+import { lsdir, readfile, realpath, stat } from 'fs';
 
 const sysHwmon   = '/sys/class/hwmon';
 const sysThermal = '/sys/class/thermal';
+const validTempPathRe = /^\/sys\/class\/(hwmon\/hwmon[0-9]+\/temp[0-9]+_input|thermal\/thermal_zone[0-9]+\/temp)$/;
 
 function readFile(path) {
 	let r = readfile(path);
-	return r && trim(r);
+	return (r != null) ? trim(r) : null;
 }
 
 function normalizeTitle(title) {
-	if(!title) {
+	if (!title) {
 		return title;
 	}
-	if(match(title, /phy0$/)) {
+	if (match(title, /phy0$/)) {
 		return false;
 	}
-	if(match(title, /phy1$/)) {
-		return 'wi-fi';
-	}
-	if(title == 'cpu_thermal' || title == 'cpu-thermal') {
+	if (title == 'cpu_thermal' || title == 'cpu-thermal') {
 		return 'cpu';
 	}
 	return title;
@@ -29,15 +26,15 @@ function normalizeTitle(title) {
 
 function findTPoints(thermalDirPath) {
 	let tPoints = {};
-	if(stat(thermalDirPath)?.type == 'directory') {
-		for(let tItem in lsdir(thermalDirPath)) {
-			if(match(tItem, /^trip_point_[0-9]+_type$/)) {
+	if (stat(thermalDirPath)?.type == 'directory') {
+		for (let tItem in lsdir(thermalDirPath)) {
+			if (match(tItem, /^trip_point_[0-9]+_type$/)) {
 				let pTypePath = sprintf('%s/%s', thermalDirPath, tItem);
 				let m         = match(tItem, /[0-9]+/);
 				let pNumber   = m && m[0];
 				let pType     = readFile(pTypePath);
 				let pTemp     = readFile(replace(pTypePath, /_type$/, '_temp'));
-				if(pNumber && pType && pTemp) {
+				if (pNumber != null && pType && pTemp != null && pTemp !== '') {
 					tPoints[pNumber] = { type: pType, temp: int(pTemp) };
 				}
 			}
@@ -48,83 +45,84 @@ function findTPoints(thermalDirPath) {
 
 function getHwmonData(tDevPath, tempData) {
 	let hwmon = [];
-	if(stat(sysHwmon)?.type == 'directory') {
-		for(let item in lsdir(sysHwmon)) {
-			if(match(item, /^hwmon[0-9]+$/)) {
-				let hwmonDirPath  = sprintf('%s/%s', sysHwmon, item);
-				let deviceDirPath = readlink(sprintf('%s/device', hwmonDirPath));
-				if(deviceDirPath) {
-					chdir(hwmonDirPath);
-					let path = realpath(deviceDirPath);
-					if(path) {
-						tDevPath[path] = true;
-					}
+	if (stat(sysHwmon)?.type == 'directory') {
+		for (let item in lsdir(sysHwmon)) {
+			if (!match(item, /^hwmon[0-9]+$/)) {
+				continue;
+			}
+			let hwmonDirPath  = sprintf('%s/%s', sysHwmon, item);
+			if (stat(hwmonDirPath)?.type != 'directory') {
+				continue;
+			}
+			let devicePath = realpath(sprintf('%s/device', hwmonDirPath));
+			if (devicePath) {
+				tDevPath[devicePath] = true;
+			}
+			let m       = match(item, /[0-9]+/);
+			let dNumber = m && m[0];
+			let title   = normalizeTitle(readFile(hwmonDirPath + '/name'));
+			if (title === false) {
+				continue;
+			}
+			let sources = [];
+			for (let source in lsdir(hwmonDirPath)) {
+				if (!match(source, /^temp[0-9]+_input$/)) {
+					continue;
 				}
-				if(stat(hwmonDirPath)?.type == 'directory') {
-					let m       = match(item, /[0-9]+/);
-					let dNumber = m && m[0];
-					let title   = normalizeTitle(readFile(hwmonDirPath + '/name'));
-					if(title === false) {
-						continue;
-					}
-					let sources = [];
-					for(let source in lsdir(hwmonDirPath)) {
-						if(match(source, /^temp[0-9]+_input$/)) {
-							let tPoints        = {};
-							let m              = match(source, /[0-9]+/);
-							let sNumber        = m && m[0];
-							let sourceFilePath = sprintf('%s/%s', hwmonDirPath, source);
-							let temp           = readFile(sourceFilePath);
-							if(sNumber && temp) {
-								tempData[sourceFilePath] = int(temp);
-								let label = readFile(sprintf(
-									"%s/%s", hwmonDirPath, replace(source, /_input$/, '_label')));
-								let tPointEmer = readFile(sprintf(
-									"%s/%s", hwmonDirPath, replace(source, /_input$/, '_emergency')));
-								if(tPointEmer) {
-									tPoints['0'] = { type: 'emergency', temp: int(tPointEmer) };
-								}
-								let tPointCrit = readFile(sprintf(
-									"%s/%s", hwmonDirPath, replace(source, /_input$/, '_crit')));
-								if(tPointCrit) {
-									tPoints['1'] = { type: 'critical', temp: int(tPointCrit) };
-								}
-								let tPointMax = readFile(sprintf(
-									"%s/%s", hwmonDirPath, replace(source, /_input$/, '_max')));
-								if(tPointMax) {
-									tPoints['2'] = { type: 'max', temp: int(tPointMax) };
-								}
-								if(deviceDirPath && length(tPoints) == 0) {
-									tPoints = (findTPoints(deviceDirPath) || tPoints);
-								}
-								let sDict = {
-									number: int(sNumber),
-									item  : source,
-									path  : sourceFilePath,
-									temp  : int(temp),
-								};
-								if(label) {
-									sDict['label'] = label;
-								};
-								if(length(tPoints) > 0) {
-									sDict['tpoints'] = tPoints;
-								}
-								push(sources, sDict);
-							}
-						}
-					}
-					if(dNumber && length(sources) > 0) {
-						let d = {
-							number : int(dNumber),
-							item   : item,
-							sources: sources,
-						};
-						if(title) {
-							d['title'] = title;
-						}
-						push(hwmon, d);
-					}
+				let tPoints        = {};
+				let sm             = match(source, /[0-9]+/);
+				let sNumber        = sm && sm[0];
+				let sourceFilePath = sprintf('%s/%s', hwmonDirPath, source);
+				let temp           = readFile(sourceFilePath);
+				if (sNumber == null || temp == null || temp === '') {
+					continue;
 				}
+				let tempVal = int(temp);
+				tempData[sourceFilePath] = tempVal;
+				let label = readFile(sprintf(
+					'%s/%s', hwmonDirPath, replace(source, /_input$/, '_label')));
+				let tPointEmer = readFile(sprintf(
+					'%s/%s', hwmonDirPath, replace(source, /_input$/, '_emergency')));
+				if (tPointEmer != null && tPointEmer !== '') {
+					tPoints['0'] = { type: 'emergency', temp: int(tPointEmer) };
+				}
+				let tPointCrit = readFile(sprintf(
+					'%s/%s', hwmonDirPath, replace(source, /_input$/, '_crit')));
+				if (tPointCrit != null && tPointCrit !== '') {
+					tPoints['1'] = { type: 'critical', temp: int(tPointCrit) };
+				}
+				let tPointMax = readFile(sprintf(
+					'%s/%s', hwmonDirPath, replace(source, /_input$/, '_max')));
+				if (tPointMax != null && tPointMax !== '') {
+					tPoints['2'] = { type: 'max', temp: int(tPointMax) };
+				}
+				if (devicePath && length(tPoints) == 0) {
+					tPoints = (findTPoints(devicePath) || tPoints);
+				}
+				let sDict = {
+					number: int(sNumber),
+					item  : source,
+					path  : sourceFilePath,
+					temp  : tempVal,
+				};
+				if (label) {
+					sDict['label'] = label;
+				}
+				if (length(tPoints) > 0) {
+					sDict['tpoints'] = tPoints;
+				}
+				push(sources, sDict);
+			}
+			if (dNumber != null && length(sources) > 0) {
+				let d = {
+					number : int(dNumber),
+					item   : item,
+					sources: sources,
+				};
+				if (title) {
+					d['title'] = title;
+				}
+				push(hwmon, d);
 			}
 		}
 	}
@@ -133,44 +131,45 @@ function getHwmonData(tDevPath, tempData) {
 
 function getThermalData(tDevPath, tempData) {
 	let thermal = [];
-	if(stat(sysThermal)?.type == 'directory') {
-		chdir(sysThermal);
-		for(let item in lsdir(sysThermal)) {
-			if(match(item, /^thermal_zone[0-9]+$/)) {
-				let thermalDirPath = sprintf('%s/%s', sysThermal, item);
-				let deviceDirPath  = readlink(thermalDirPath);
-				if(deviceDirPath && exists(tDevPath, realpath(deviceDirPath))) {
-					continue;
+	if (stat(sysThermal)?.type == 'directory') {
+		for (let item in lsdir(sysThermal)) {
+			if (!match(item, /^thermal_zone[0-9]+$/)) {
+				continue;
+			}
+			let thermalDirPath = sprintf('%s/%s', sysThermal, item);
+			let realZonePath   = realpath(thermalDirPath);
+			if (realZonePath && exists(tDevPath, realZonePath)) {
+				continue;
+			}
+			let m      = match(item, /[0-9]+/);
+			let number = m && m[0];
+			let title  = normalizeTitle(readFile(thermalDirPath + '/type'));
+			if (title === false) {
+				continue;
+			}
+			let tempFilePath = thermalDirPath + '/temp';
+			let temp         = readFile(tempFilePath);
+			if (number != null && temp != null && temp !== '') {
+				let tempVal = int(temp);
+				tempData[tempFilePath] = tempVal;
+				let tPoints = findTPoints(thermalDirPath);
+				let sDict = {
+					number: 0,
+					path  : tempFilePath,
+					temp  : tempVal,
+				};
+				if (tPoints && length(tPoints) > 0) {
+					sDict['tpoints'] = tPoints;
 				}
-				let m            = match(item, /[0-9]+/);
-				let number       = m && m[0];
-				let title        = normalizeTitle(readFile(thermalDirPath + '/type'));
-				if(title === false) {
-					continue;
+				let tDict = {
+					number : int(number),
+					item   : item,
+					sources: [ sDict ],
+				};
+				if (title) {
+					tDict['title'] = title;
 				}
-				let tempFilePath = thermalDirPath + '/temp';
-				let temp         = readFile(tempFilePath);
-				if(number && temp) {
-					tempData[tempFilePath] = int(temp);
-					let tPoints = findTPoints(thermalDirPath);
-					let sDict = {
-						number: 0,
-						path  : tempFilePath,
-						temp  : int(temp),
-					};
-					if(tPoints && length(tPoints) > 0) {
-						sDict['tpoints'] = tPoints;
-					}
-					let tDict = {
-						number : int(number),
-						item   : item,
-						sources: [ sDict ],
-					};
-					if(title) {
-						tDict['title'] = title;
-					}
-					push(thermal, tDict);
-				}
+				push(thermal, tDict);
 			}
 		}
 	}
@@ -182,11 +181,11 @@ function getSensors() {
 	const tempData = {};
 	let sensors    = {};
 	let hwmon      = getHwmonData(tDevPath, tempData);
-	if(length(hwmon) > 0) {
+	if (length(hwmon) > 0) {
 		sensors['0'] = hwmon;
 	}
 	let thermal = getThermalData(tDevPath, tempData);
-	if(length(thermal) > 0) {
+	if (length(thermal) > 0) {
 		sensors['1'] = thermal;
 	}
 	return { sensors: sensors, temp: tempData };
@@ -202,23 +201,18 @@ const methods = {
 		call: function(request) {
 			const tpaths = request.args?.tpaths;
 			let tData    = {};
-			if(tpaths && length(tpaths) > 0) {
-				for(let i in tpaths) {
-					let t    = readFile(i);
-					tData[i] = (t && int(t));
+			if (type(tpaths) == 'array' && length(tpaths) > 0) {
+				for (let p in tpaths) {
+					if (type(p) != 'string' || !match(p, validTempPathRe)) {
+						continue;
+					}
+					let t = readFile(p);
+					tData[p] = (t != null && t !== '') ? int(t) : null;
 				}
 			}
 			return { temp: tData };
 		}
 	},
-
-	/*
-	 * For compatibility with <= v0.6.
-	 * Will be removed in the future.
-	 */
-	getTempStatus: {
-		call: function() { return getSensors().sensors }
-	}
 };
 
 return { 'luci.temp-status': methods };

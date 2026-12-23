@@ -22,7 +22,14 @@ jobs:
       - name: Install SDK host dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential libncurses-dev zlib1g-dev gawk git gettext libssl-dev xsltproc wget unzip python3 rsync file zstd
+          sudo apt-get install -y build-essential libncurses-dev zlib1g-dev gawk git gettext libssl-dev xsltproc wget unzip python3 rsync file zstd nodejs
+
+      - name: Validate JSON and JavaScript syntax
+        run: |
+          set -euo pipefail
+          python3 -m json.tool root/usr/share/luci/menu.d/luci-app-temp-status.json >/dev/null
+          python3 -m json.tool root/usr/share/rpcd/acl.d/luci-app-temp-status.json >/dev/null
+          node -e "const fs=require('fs'); for (const f of ['htdocs/luci-static/resources/view/status/temperature.js','htdocs/luci-static/resources/view/status/include/27_temperature.js']) { new Function(fs.readFileSync(f,'utf8')); }"
 
       - name: Download the matching MediaTek Filogic SDK
         shell: bash

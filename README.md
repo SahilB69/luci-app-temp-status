@@ -8,9 +8,12 @@ Temperature sensors data for the LuCI status page (OpenWrt >= 22.03), customized
 
 - **English-only:** Removed non-English `po/` translation files.
 - **Cleaner sensor detection & naming:**
-  - Skips `phy0` (`*phy0`) sensors.
-  - Renames `phy1` (`*phy1`) to `wi-fi`.
+  - Skips `phy0` (`*phy0`) sensors (hardcoded; note this hides the only Wi-Fi sensor on single-radio devices).
   - Renames `cpu_thermal` / `cpu-thermal` to `cpu`.
+- **Hardening & bug fixes:**
+  - Restricts `getTempData` RPC paths to `/sys/class/hwmon/hwmon*/temp*_input` and `/sys/class/thermal/thermal_zone*/temp`.
+  - Removes `chdir()` side effects inside `rpcd` and removes the legacy `getTempStatus` method.
+  - Fixes unescaped sensor tooltips, scoped CSS, SVG duplicate IDs, graph polling/math edge cases, and mobile layout.
 
 ## Installation
 
